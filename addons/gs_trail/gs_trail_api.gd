@@ -6,5 +6,6 @@ extends RefCounted
 # 2: GSTrailWorkbench, GSTrailMessage, GSTrailRelay, GSTrailClient (moved here from gs-workbench and gs-game).
 # 3: GSTrailEnvelope, GSTrailBackend (Stub, Http), the store UI (GSTrailScreen, GSTrailUploadPanel, GSTrailPreview, GSTrailFilePick, GSTrailKit, GSTrailMenu), relay receive/allows, client receive/apply_missing.
 # 4: GSTrailBackend.server_catalog and set_equipped; GSTrailBackendHttp follows the site's /api/app/v1/trails and /api/integration/v1/trails routes.
-const LEVEL := 4
+# 5: catalog trails (GSTrailDef.image_url, sha256, wire; GSTrailRegistry.add_remote, set_catalog, is_remote, has_image, set_image; the envelope's def; GSTrailClient.image_fn, emitter_of), GSTrailEmitter2D, GSTrailConfig.teleport_distance.
+const LEVEL := 5
 const OLDEST := 1

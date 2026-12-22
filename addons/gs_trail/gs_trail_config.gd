@@ -6,6 +6,8 @@ extends GSConfig
 @export var enabled: bool = true
 ## Metres a wearer must move before a ribbon point is added.
 @export var min_step: float = 0.15
+## A jump longer than this many metres between two samples is a respawn or a teleport: the ribbon starts again there. 0 never does.
+@export var teleport_distance: float = 12.0
 ## Points kept per ribbon. 0 is unlimited (the ribbon is then bounded by its lifetime alone).
 @export var max_points: int = 64
 ## Seconds between equip changes per player.
@@ -38,6 +40,8 @@ func cli_prefix() -> String:
 func validate() -> GSResult:
 	if min_step <= 0.0:
 		return GSResult.fail(GSError.CODE_INVALID, "trail config: min_step must be positive")
+	if teleport_distance < 0.0:
+		return GSResult.fail(GSError.CODE_INVALID, "trail config: teleport_distance must be 0 (never) or more")
 	if max_points < 0 or max_points == 1:
 		return GSResult.fail(GSError.CODE_INVALID, "trail config: max_points must be 0 (unlimited) or at least 2")
 	if max_trails < 0 or max_upload_bytes < 0 or max_dimension < 0 or max_width < 0.0 or max_lifetime < 0.0:

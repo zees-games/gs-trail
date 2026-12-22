@@ -2,7 +2,7 @@
 
 ## What it is
 
-A trail is an image that follows a player as they move. Operators upload trails, choose who may wear them, and every client downloads the whole set as one pack before joining. Players equip one; the server decides whether they may. The addon is game-agnostic: it attaches to any node through a `GSNodeRef`.
+A trail is an image that follows a player as they move. Operators upload trails, choose who may wear them, and clients get the images as one pack before joining, or one by one for trails from a site's catalog. Players equip one; the server decides whether they may. The addon is game-agnostic: it attaches to any node through a `GSNodeRef`.
 
 ## Reuse map
 
@@ -43,14 +43,14 @@ All defs and images of a server ship as a single gs-cloud pack (`trails/<hash>`)
 
 ## Emitter
 
-`GSTrailEmitter` (Node3D) resolves a `GSNodeRef` to the player node and samples its global position each physics tick. A point is added once the target moved `trail_min_step`; points older than `lifetime` are dropped; the count is capped (`trail_max_points`). The ribbon is an `ImmediateMesh` rebuilt per frame only when it changed, and not at all when `DisplayServer` is headless (the point list is still kept, so tests and servers see the same data). Distance culling and a global on/off cvar (`trail_enabled`) are for low-end clients.
+`GSTrailEmitter` (Node3D) resolves a `GSNodeRef` to the player node and samples its global position each physics tick. A point is added once the target moved `trail_min_step`; points older than `lifetime` are dropped; the count is capped (`trail_max_points`). The ribbon is an `ImmediateMesh` rebuilt per frame only when it changed, and not at all when `DisplayServer` is headless (the point list is still kept, so tests and servers see the same data). Distance culling and a global on/off cvar (`trail_enabled`) are for low-end clients. `GSTrailEmitter2D` is the same ribbon for a Node2D figure; the client picks by the figure's type.
 
 ## Store integration contract (built, website-city branch `task/gs-trail-store`)
 
 The TMC backend owns prices, purchases and entitlements. `GSTrailBackendHttp` follows these routes; every path and the player query parameter is a field, set from `trail.yml` keys `trail_{catalog,equipped,purchase,uploads,server_catalog,entitlements}_path` and `trail_player_param` through `apply_config`.
 
 1. Player token (the client's app session): `GET /api/app/v1/trails` lists `{trails: [{id, title, price | price_points, owned, image_url | preview_url, sku}], points | balance, equipped}`; `PUT /api/app/v1/trails {id, game?}` sets what is worn (`""` takes it off; `game` makes it per-game, absent is site-wide); `POST /api/app/v1/trails/purchase {id, sku, purchase_id}` debits points and answers the owned ids and the new balance (`ids | owned | trails`, `points | balance`).
-2. Server key (the game server's integration token, never logged): `GET /api/integration/v1/trails/catalog` returns GSTrailDef dicts with `image_url`, `sha256`, `sku`; `GET /api/integration/v1/trails/entitlements?player=<key>` returns the trails the player may use (`trails`, strings or `{id}`) and `equipped`. The game server passes the ids to `GSTrailEquip`.
+2. Server key (the game server's integration token, never logged): `GET /api/integration/v1/trails/catalog` returns GSTrailDef dicts with `image_url`, `sha256`, `sku`; `GET /api/integration/v1/trails/entitlements?player=<key>` returns the trails the player may use (`trails`, strings or `{id}`) and `equipped`. The game server passes the ids to `GSTrailEquip` and the catalog to `GSTrailRegistry.set_catalog`. The server never downloads those images: it sends the def along with the id, and a client downloads `image_url` once, checks it against `sha256` and the upload rules, and draws a plain-coloured ribbon if that fails.
 3. Refusals reach the UI through `GSTrailBackend.explain`: `insufficient_points` and "Need N more Points", `not_entitled`, `pending_moderation`, `already_owned`, `unauthorized`.
 4. `uploads_path` (`POST`, player token) queues an image for moderation; the site re-runs the checks of `GSTrailUpload.validate` (PNG or WebP by magic bytes, 256 KB, 512 px, nothing after the image). The route is still ours to confirm with the site.
 

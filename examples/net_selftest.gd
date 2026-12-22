@@ -2,7 +2,7 @@ extends Node
 
 ## Player trails over gs-net: the relay checks a request with GSTrailEquip and tells everyone, a refused request is answered with the id still worn, a late joiner hears who wears what, the client draws one emitter per wearer, and the pre-join hook fetches the pack. Needs gs-trail linked into addons/.
 
-const CHECKS := 24
+const CHECKS := 40
 
 var _passed := 0
 var _failed := 0
@@ -126,7 +126,7 @@ func _test_client(registry: GSTrailRegistry) -> void:
 	var figures := {7: Node3D.new(), 9: Node3D.new()}
 	for f: Node in figures.values():
 		add_child(f)
-	tc.node_for = func(a: int) -> Node3D: return figures.get(a)
+	tc.node_for = func(a: int) -> Node: return figures.get(a)
 	var seen := []
 	tc.changed.connect(func(a: int, i: String) -> void: seen.append([a, i]))
 	var _att := tc.attach(client, registry)
@@ -159,6 +159,98 @@ func _test_client(registry: GSTrailRegistry) -> void:
 	_check(GSTrailClient.pack_from_rules({"sv_trail_pack": "junk"}).is_empty() and GSTrailClient.pack_from_rules({}).is_empty(), "a missing or malformed rule is no pack")
 
 
+class FakeEnvelope:
+	extends RefCounted
+	var kinds := {}
+	func register(kind: StringName, fn: Callable) -> void:
+		kinds[kind] = fn
+
+
+class FakeEnd:
+	extends RefCounted
+	var envelope := FakeEnvelope.new()
+	var sent := []
+	func send_kind(peer: int, _kind: StringName, payload: Dictionary, _lane: int) -> bool:
+		sent.append([peer, payload.duplicate(true)])
+		return true
+
+
+func _row(id: String, png: PackedByteArray) -> Dictionary:
+	var ctx := HashingContext.new()
+	var _s := ctx.start(HashingContext.HASH_SHA256)
+	var _u := ctx.update(png)
+	return {"id": id, "title": id, "image": id + ".png", "price": 0, "color": "#ff8800", "image_url": "https://cdn.example/%s.png" % id, "sha256": ctx.finish().hex_encode()}
+
+
+## A site's catalog trail: the server offers it without holding its image, and a client that never heard of it downloads the image once and draws it.
+func _test_catalog() -> void:
+	var png := _png()
+	var offered := GSTrailRegistry.new()
+	offered.config.equip_cooldown = 0.0
+	var _p := offered.add(GSTrailDef.from_dict({"id": "local", "image": "local.png"}).value, png)
+	var bad := _row("trail_4", png)
+	bad["image_url"] = "http://evil.example/x.png"
+	_check(offered.set_catalog([_row("trail_3", png), _row("trail_5", png), bad, "junk"]) == 2 and offered.count() == 3, "a catalog's rows are offered, one without a safe image address is not")
+	_check(not offered.has_image("trail_3") and offered.texture_for("trail_3") == null and offered.pack_files().size() == 2, "a catalog trail holds no image yet and stays out of the pack")
+	_check(offered.set_catalog([_row("trail_3", png)]) == 1 and offered.get_def("trail_5") == null and offered.get_def("local") != null, "a trail the site dropped goes, the pack's stays")
+	_check(not offered.add_remote(GSTrailDef.from_dict(_row("local", png)).value), "a catalog trail never replaces a pack trail")
+
+	var server := FakeEnd.new()
+	var relay := GSTrailRelay.create(GSTrailEquip.new(offered))
+	_check(GSTrailEnvelope.serve(server, relay).ok, "the envelope serves")
+	relay.add_peer(7)
+	relay.add_peer(9)
+	server.envelope.kinds[GSTrailEnvelope.KIND].call(7, {"id": "trail_3"})
+	_check(server.sent.size() == 2 and server.sent[0][1].get("def", {}).get("image_url", "") == "https://cdn.example/trail_3.png", "everyone is told the id and how to draw it")
+	var told: Dictionary = server.sent[0][1]
+	server.sent.clear()
+	server.envelope.kinds[GSTrailEnvelope.KIND].call(7, {"id": "local"})
+	_check(not server.sent[0][1].has("def"), "a pack trail travels as its id alone")
+
+	var link := FakeEnd.new()
+	var tc := GSTrailClient.new()
+	tc.registry = GSTrailRegistry.new()
+	var figures := {7: Node3D.new(), 9: Node3D.new(), 11: Node3D.new()}
+	for f: Node in figures.values():
+		add_child(f)
+	tc.node_for = func(a: int) -> Node: return figures.get(a)
+	var asked := []
+	var answer := [png]
+	tc.image_fn = func(url: String, _max: int) -> GSResult:
+		asked.append(url)
+		await get_tree().process_frame
+		return GSResult.success(answer[0])
+	_check(GSTrailEnvelope.attach(link, tc).ok, "the client takes the envelope")
+	var hear: Callable = link.envelope.kinds[GSTrailEnvelope.KIND]
+	hear.call(1, told)
+	hear.call(1, {"actor": 9, "id": "trail_3", "def": told["def"]})
+	_check(GSTrailClient.emitter_of(figures[7]) == null and tc.apply_missing() == 0, "nothing is drawn before the image is here")
+	for i in 5:
+		await get_tree().process_frame
+	_check(asked == ["https://cdn.example/trail_3.png"], "two wearers cost one download")
+	var worn_by := func(a: int) -> String:
+		var e := GSTrailClient.emitter_of(figures[a]) as GSTrailEmitter
+		return e.def.id if e != null else ""
+	_check(worn_by.call(7) == "trail_3" and worn_by.call(9) == "trail_3" and (tc.registry as GSTrailRegistry).has_image("trail_3"), "both wearers get the ribbon when the image lands")
+	GSTrailClient.emitter_of(figures[7]).free()
+	_check(tc.apply_missing() == 1 and worn_by.call(7) == "trail_3", "a ribbon freed under the client is drawn again")
+	answer[0] = _png().slice(0, 40)
+	hear.call(1, {"actor": 11, "id": "trail_8", "def": _row("trail_8", png)})
+	for i in 5:
+		await get_tree().process_frame
+	_check(not (tc.registry as GSTrailRegistry).has_image("trail_8") and worn_by.call(11) == "trail_8", "a damaged image is refused and the ribbon keeps its plain colour")
+	hear.call(1, {"actor": 11, "id": "trail_8", "def": _row("trail_8", png)})
+	for i in 3:
+		await get_tree().process_frame
+	_check(asked.size() == 2, "a failed image is not asked for again at once")
+	figures[12] = Node2D.new()
+	add_child(figures[12])
+	hear.call(1, {"actor": 12, "id": "trail_3", "def": told["def"]})
+	_check(GSTrailClient.emitter_of(figures[12]) is GSTrailEmitter2D, "a 2D figure gets the 2D ribbon")
+	hear.call(1, {"actor": 11, "id": "trail_9", "def": {"id": "trail_9", "image": "../x.png"}})
+	_check(worn_by.call(11) == "" and (tc.registry as GSTrailRegistry).get_def("trail_9") == null, "a malformed def is refused")
+
+
 func _test_prejoin() -> void:
 	var pre := GSGamePrejoin.new()
 	var calls := []
@@ -180,6 +272,7 @@ func _run() -> void:
 	_test_relay(registry)
 	_test_cooldown(registry)
 	await _test_client(registry)
+	await _test_catalog()
 	await _test_prejoin()
 
 	print("%d passed, %d failed" % [_passed, _failed])

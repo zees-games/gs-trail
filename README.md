@@ -1,6 +1,6 @@
 ![Trails banner](https://raw.githubusercontent.com/zees-games/gs-trail/main/docs/banner.png)
 
-Players equip a trail, an image ribbon that follows them as they move. Operators upload trails and choose who may wear them: everyone, or only some groups (donators, say). The server decides what a player may wear, and clients download every trail as one pack before joining. Design notes: [docs/design.md](docs/design.md).
+Players equip a trail, an image ribbon that follows them as they move. Operators upload trails and choose who may wear them: everyone, or only some groups (donators, say). The server decides what a player may wear, and clients get the images either as one pack before joining or, for trails from a site's catalog, one by one when a wearer is first seen. Design notes: [docs/design.md](docs/design.md).
 
 GameSpice addon, MIT, built with Claude Code. `trail_selftest.tscn`, `ui_selftest.tscn` and `http_selftest.tscn` in `examples/` run headless. The games in [Zee's Games](https://zeesgames.com) are built on GameSpice addons and run on live servers; this addon is not in any of them yet. Bug reports go to the [issue tracker](https://github.com/zees-games/gs-trail/issues).
 
@@ -53,6 +53,7 @@ emitter.set_trail(trails.get_def(equip.worn(peer_id)))
 | --- | --- | --- |
 | `enabled` | true | Trails on or off. |
 | `min_step` | 0.15 | Distance moved before a new ribbon point. |
+| `teleport_distance` | 12 | A longer jump (a respawn) starts the ribbon again. 0 never does. |
 | `max_points` | 64 | Points kept per ribbon, which sets its length. Any value; 0 is unlimited (lifetime alone bounds it). 1 is refused. |
 | `equip_cooldown` | 1.0 | Seconds between equip changes. |
 | `max_trails` | 256 | Trails the registry accepts. Any value; 0 is unlimited. |

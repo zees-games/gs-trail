@@ -81,6 +81,8 @@ func sample(pos: Vector3, delta: float) -> void:
 		_dirty = true
 	if def == null or not config.enabled or pos == Vector3.INF:
 		return
+	if config.teleport_distance > 0.0 and not _points.is_empty() and _points[_points.size() - 1].distance_to(pos) > config.teleport_distance:
+		clear()
 	if _points.is_empty() or _points[_points.size() - 1].distance_to(pos) >= config.min_step:
 		_points.append(pos)
 		_times.append(_clock)

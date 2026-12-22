@@ -24,6 +24,10 @@ const ACCESS_GROUPS := "groups"
 @export var licence: String = ""
 @export var author: String = ""
 @export var url: String = ""
+## Where the image is downloaded from when the trail comes from a site's catalog instead of a pack; "" for a pack trail.
+@export var image_url: String = ""
+## Lower-case hex SHA-256 of the image at [member image_url], "" when the site gave none.
+@export var sha256: String = ""
 
 
 static func valid_id(s: String) -> bool:
@@ -34,6 +38,16 @@ static func valid_id(s: String) -> bool:
 		if not ((c >= 97 and c <= 122) or (c >= 48 and c <= 57) or c == 95):
 			return false
 	return true
+
+
+## https, or http to this machine (a dev site): nothing else is ever downloaded.
+static func valid_image_url(s: String) -> bool:
+	if s.length() > 1024 or s.contains(" ") or s.contains("\n"):
+		return false
+	for scheme: String in ["https://", "http://127.0.0.1:", "http://127.0.0.1/", "http://localhost:", "http://localhost/"]:
+		if s.begins_with(scheme) and s.length() > scheme.length():
+			return true
+	return false
 
 
 ## Builds a def from a parsed JSON dictionary, with every field checked.
@@ -76,16 +90,36 @@ static func from_dict(d: Dictionary, limits: Dictionary = {}) -> GSResult:
 	t.licence = str(d.get("licence", "")).substr(0, 32)
 	t.author = str(d.get("author", "")).substr(0, 100)
 	t.url = str(d.get("url", "")).substr(0, 300)
+	var remote := str(d.get("image_url", ""))
+	if valid_image_url(remote):
+		t.image_url = remote
+		var sum := str(d.get("sha256", "")).to_lower()
+		t.sha256 = sum if sum.length() == 64 and sum.is_valid_hex_number() else ""
 	return GSResult.success(t)
 
 
 func to_dict() -> Dictionary:
-	return {
+	var out := {
 		"id": id, "title": title, "image": image, "width": width, "lifetime": lifetime,
 		"color": "#" + color.to_html(false), "blend": blend, "access": access,
 		"groups": Array(groups), "price": price, "credit": credit,
 		"licence": licence, "author": author, "url": url,
 	}
+	if not image_url.is_empty():
+		out["image_url"] = image_url
+		if not sha256.is_empty():
+			out["sha256"] = sha256
+	return out
+
+
+## What a client needs to draw a catalog trail it has never heard of; empty for a pack trail, which the client already holds.
+func wire() -> Dictionary:
+	if image_url.is_empty():
+		return {}
+	var out := {"id": id, "image": image, "width": width, "lifetime": lifetime, "color": "#" + color.to_html(false), "blend": blend, "image_url": image_url}
+	if not sha256.is_empty():
+		out["sha256"] = sha256
+	return out
 
 
 func describe() -> String:

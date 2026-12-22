@@ -3,7 +3,7 @@ extends RefCounted
 
 ## Carries trails over a gs-server envelope kind instead of a game's GSNetManager, so a server host adds trails to any game without touching its netcode. Duck-typed on GSServer and GSClientLink: this addon does not require gs-server.
 
-## Up: {id}. Down: {actor, id}. Optional, so a peer without trails still plays.
+## Up: {id}. Down: {actor, id} and, for a trail from a site's catalog, def: what a client needs to draw it (see [method GSTrailDef.wire]). Optional, so a peer without trails still plays.
 const KIND := &"gs.trail"
 ## GSEnvelope.Lane.EVENT, copied so this file parses without gs-server.
 const LANE_EVENT := 2
@@ -21,6 +21,10 @@ static func serve(server: Object, relay: GSTrailRelay, refresh_fn: Callable = Ca
 		var _res := relay.receive(peer_id, id))
 	relay.send_fn = func(actor: int, id: String, to_peer: int) -> void:
 		var payload := {"actor": actor, "id": id}
+		var def := relay.equip.registry.get_def(id) if relay.equip != null else null
+		var drawn_as := def.wire() if def != null else {}
+		if not drawn_as.is_empty():
+			payload["def"] = drawn_as
 		var targets: Array = [to_peer] if to_peer > 0 else relay.peers()
 		for peer: int in targets:
 			server.send_kind(peer, KIND, payload, LANE_EVENT)
@@ -32,7 +36,9 @@ static func attach(link: Object, client: GSTrailClient) -> GSResult:
 	if link == null or client == null or not (&"envelope" in link):
 		return GSResult.fail(GSError.CODE_INVALID, "trail envelope: no link or client")
 	link.envelope.register(KIND, func(_peer: int, payload: Dictionary) -> void:
-		client.receive(int(payload.get("actor", 0)) if payload.get("actor", 0) is int or payload.get("actor", 0) is float else 0, _id(payload)))
+		var actor: Variant = payload.get("actor", 0)
+		var def: Variant = payload.get("def", {})
+		client.receive(int(actor) if actor is int or actor is float else 0, _id(payload), def if def is Dictionary else {}))
 	client.send_fn = func(id: String) -> bool:
 		return is_instance_valid(link) and bool(link.send_kind(KIND, {"id": id}, LANE_EVENT))
 	return GSResult.success(client)

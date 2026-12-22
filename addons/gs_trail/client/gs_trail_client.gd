@@ -1,7 +1,7 @@
 class_name GSTrailClient
 extends RefCounted
 
-## The client half of player trails: asks the server to equip, and draws a ribbon behind every player the server says wears one. Trail ids are all that arrives; an id the loaded pack does not know draws nothing.
+## The client half of player trails: asks the server to equip, and draws a ribbon behind every player the server says wears one. An id is drawn from the loaded pack, or from the def the server sent with it, whose image is downloaded once through [member image_fn]; an id with neither draws nothing.
 
 const CHANNEL := "trail"
 ## The server rule advertising its trail pack as "<content id>@<version>".
@@ -9,20 +9,29 @@ const PACK_CVAR := "sv_trail_pack"
 ## gs-server's GSConVar.FLAG_NOTIFY (notify cvars are the query rules), copied so this file parses without gs-server; net_selftest checks the two agree.
 const NOTIFY_FLAG := 1 << 3
 const EMITTER_SCRIPT := "res://addons/gs_trail/gs_trail_emitter.gd"
+const EMITTER_2D_SCRIPT := "res://addons/gs_trail/gs_trail_emitter_2d.gd"
 const EMITTER_META := &"gs_trail_emitter"
+## Milliseconds before an image that failed to download is asked for again.
+const IMAGE_RETRY_MS := 60000
 
 signal changed(actor: int, id: String)
 
 ## A gs-trail GSTrailRegistry, filled by the pack (see [method fetch_pack]).
 var registry: Object
-## func(actor: int) -> Node3D: the figure to follow, or null when it is not in the scene yet.
+## func(actor: int) -> Node: the figure to follow (Node3D, or Node2D in a 2D game), or null when it is not in the scene yet.
 var node_for: Callable = Callable()
 ## actor peer id -> trail id.
 var worn: Dictionary = {}
 
 ## func(id: String) -> bool: replaces the net for [method request] (see GSTrailEnvelope).
 var send_fn: Callable = Callable()
+## func(url: String, max_bytes: int) -> GSResult of PackedByteArray (may await): downloads a catalog trail's image. Unset, such a trail is drawn in its plain colour.
+var image_fn: Callable = Callable()
 var _net: GSNetManager = null
+## image url -> true while its download runs.
+var _fetching: Dictionary[String, bool] = {}
+## image url -> msec of the last failed download.
+var _failed_at: Dictionary[String, int] = {}
 
 
 ## Registers the type and listens. Call before the schema is sealed.
@@ -53,15 +62,21 @@ func refresh() -> void:
 		_apply(actor)
 
 
-## Draws only the wearers whose figure has no ribbon yet: cheap enough to call every second while figures come and go.
+## Draws only the wearers whose figure has no ribbon yet: cheap enough to call every second while figures come and go. Returns how many ribbons it added.
 func apply_missing() -> int:
 	var drawn := 0
 	for actor: int in worn:
 		var figure: Node = node_for.call(actor) if node_for.is_valid() else null
-		if figure != null and is_instance_valid(figure) and not figure.has_meta(EMITTER_META):
+		if figure != null and is_instance_valid(figure) and emitter_of(figure) == null:
 			_apply(actor)
-			drawn += 1
+			drawn += 1 if emitter_of(figure) != null else 0
 	return drawn
+
+
+## The ribbon on [param figure], or null; a freed one does not count.
+static func emitter_of(figure: Node) -> Node:
+	var at: Variant = figure.get_meta(EMITTER_META) if figure.has_meta(EMITTER_META) else null
+	return at as Node if is_instance_valid(at) and not (at as Node).is_queued_for_deletion() else null
 
 
 ## "<id>@<version>" from the server's rules, or an empty array.
@@ -108,10 +123,17 @@ func fetch_pack(cloud: Object, rules: Dictionary) -> GSResult:
 	return res
 
 
-## The server says [param actor] now wears [param id] ("" none).
-func receive(actor: int, id: String) -> void:
+## The server says [param actor] now wears [param id] ("" none). [param def] is what it sent to draw a catalog trail by.
+func receive(actor: int, id: String, def: Dictionary = {}) -> void:  # perf-lint: allow untyped_array one message per equip
 	if actor <= 0 or not GSTrailMessage.valid_wire_id(id):
 		return
+	if not def.is_empty() and registry is GSTrailRegistry and def.get("id") == id:
+		var reg := registry as GSTrailRegistry
+		var made := GSTrailDef.from_dict(def, reg.config.limits())
+		if made.ok:
+			var _taken := reg.add_remote(made.value)
+		else:
+			GSLog.debug(CHANNEL, "trail def refused", {"id": id, "why": made.error.message})  # perf-lint: allow alloc a refused def only
 	if id.is_empty():
 		worn.erase(actor)
 	else:
@@ -130,17 +152,48 @@ func _apply(actor: int) -> void:
 	var figure: Node = node_for.call(actor) if node_for.is_valid() else null
 	if figure == null or not is_instance_valid(figure):
 		return
-	var old: Variant = figure.get_meta(EMITTER_META) if figure.has_meta(EMITTER_META) else null
-	if old is Node and is_instance_valid(old):
-		(old as Node).queue_free()
+	var old := emitter_of(figure)
+	if old != null:
+		old.queue_free()
+	if figure.has_meta(EMITTER_META):
 		figure.remove_meta(EMITTER_META)
 	var id: String = worn.get(actor, "")
 	var def: Object = registry.call(&"get_def", id) if registry != null and not id.is_empty() else null
-	var script := load(EMITTER_SCRIPT) as GDScript
-	if def == null or script == null:
+	var script := load(EMITTER_2D_SCRIPT if figure is Node2D else EMITTER_SCRIPT) as GDScript
+	if def == null or script == null or _awaiting_image(def as GSTrailDef):
 		return
 	var emitter: Node = script.new()
 	emitter.set(&"registry", registry)
 	figure.add_child(emitter)
 	emitter.call(&"set_trail", def)
 	figure.set_meta(EMITTER_META, emitter)
+
+
+## True while [param def]'s image is on its way (the ribbon is drawn when it lands). Starts the download; after a failure the ribbon is drawn without its image.
+func _awaiting_image(def: GSTrailDef) -> bool:
+	var reg := registry as GSTrailRegistry
+	if def == null or reg == null or not reg.is_remote(def.id) or reg.has_image(def.id) or not image_fn.is_valid():
+		return false
+	if _fetching.has(def.image_url):
+		return true
+	if _failed_at.has(def.image_url) and Time.get_ticks_msec() - int(_failed_at[def.image_url]) < IMAGE_RETRY_MS:
+		return false
+	_fetching[def.image_url] = true
+	_fetch_image.call_deferred(def)  # perf-lint: allow dynamic_call once per image
+	return true
+
+
+func _fetch_image(def: GSTrailDef) -> void:
+	var reg := registry as GSTrailRegistry
+	var res: GSResult = await image_fn.call(def.image_url, reg.config.max_upload_bytes)  # perf-lint: allow dynamic_call once per image
+	if res != null and res.ok and res.value is PackedByteArray:
+		res = reg.set_image(def.id, res.value)
+	_fetching.erase(def.image_url)
+	if res == null or not res.ok:
+		_failed_at[def.image_url] = Time.get_ticks_msec()
+		GSLog.warn(CHANNEL, "trail image not downloaded, drawn in its plain colour", {"id": def.id, "why": res.error.message if res != null else "no answer"})  # perf-lint: allow alloc a failed download only
+	else:
+		_failed_at.erase(def.image_url)
+	for actor: int in worn.keys():
+		if worn[actor] == def.id:
+			_apply(actor)

@@ -3,7 +3,7 @@ extends Node
 ## Exercises gs-trail headless: defs, upload validation, registry and index, equip rules, ribbon maths, the emitter and config.
 
 const SECTIONS := 8
-const CHECKS := 103
+const CHECKS := 108
 
 var _passed := 0
 var _failed := 0
@@ -222,6 +222,26 @@ func _test_emitter() -> void:
 	orphan.set_trail(_def("spark"))
 	orphan.sample(Vector3.ZERO, 0.1)
 	_check(orphan.point_count() == 1, "an emitter without a target still accepts samples")
+	orphan.sample(Vector3(500, 0, 0), 0.1)
+	_check(orphan.point_count() == 1, "a respawn across the map starts the ribbon again")
+	orphan.config.teleport_distance = 0.0
+	orphan.sample(Vector3(0, 0, 0), 0.1)
+	_check(orphan.point_count() == 2, "teleport_distance 0 never starts it again")
+
+	var flat := GSTrailEmitter2D.new()
+	flat.set_process(false)
+	add_child(flat)
+	flat.set_trail(_def("flat"))
+	flat.sample(Vector2(0, 0), 0.05)
+	flat.sample(Vector2(2, 0), 0.05)
+	_check(flat.point_count() == 1, "a 2D ribbon measures min_step in metres, not units")
+	flat.sample(Vector2(40, 0), 0.05)
+	var g := flat.geometry()
+	var verts: PackedVector2Array = g["vertices"]
+	_check(verts.size() == 4 and is_equal_approx(verts[0].distance_to(verts[1]), flat.def.width * flat.units), "a 2D ribbon is as wide as the trail says, in the game's units")
+	flat.sample(Vector2(40000, 0), 0.05)
+	_check(flat.point_count() == 1, "a 2D respawn starts the ribbon again")
+	flat.queue_free()
 	player.queue_free()
 	orphan.queue_free()
 
