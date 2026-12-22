@@ -3,7 +3,7 @@ extends Node
 ## Exercises gs-trail headless: defs, upload validation, registry and index, equip rules, ribbon maths, the emitter and config.
 
 const SECTIONS := 8
-const CHECKS := 108
+const CHECKS := 109
 
 var _passed := 0
 var _failed := 0
@@ -173,6 +173,7 @@ func _test_ribbon() -> void:
 	_check(s["vertices"].size() == 6 and s["uvs"].size() == 6, "two vertices per point")
 	_check(is_equal_approx(s["vertices"][0].distance_to(s["vertices"][1]), 0.4), "strip is as wide as asked")
 	_check(is_equal_approx(s["alphas"][0], 0.0) and is_equal_approx(s["alphas"][4], 1.0), "alpha fades with age")
+	_check(is_equal_approx(s["uvs"][4].x, 0.0) and is_equal_approx(s["uvs"][0].x, 1.0), "the image's left edge is the head, where the wearer is")
 	_check(is_equal_approx(s["vertices"][0].y, 0.0), "a flat path gives a flat ribbon")
 	var up := GSTrailRibbon.strip(PackedVector3Array([Vector3.ZERO, Vector3.UP]), PackedFloat32Array([0, 0]), 1.0, 1.0)
 	_check(up["vertices"].size() == 4 and is_finite(up["vertices"][0].x), "a vertical path does not divide by zero")

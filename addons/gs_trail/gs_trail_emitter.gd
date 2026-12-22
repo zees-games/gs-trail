@@ -135,6 +135,7 @@ func _material() -> StandardMaterial3D:
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.vertex_color_use_as_albedo = true
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.texture_repeat = false
 	m.blend_mode = {"add": BaseMaterial3D.BLEND_MODE_ADD, "mul": BaseMaterial3D.BLEND_MODE_MUL}.get(def.blend, BaseMaterial3D.BLEND_MODE_MIX)
 	if registry != null:
 		m.albedo_texture = registry.texture_for(def.id)

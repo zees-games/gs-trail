@@ -4,7 +4,7 @@ extends RefCounted
 ## Ribbon geometry as a pure function of points and ages, so the emitter, a test and a store preview agree.
 
 
-## Returns {vertices, uvs, alphas}: two vertices per point as a triangle strip. Oldest point first. A finite [param eye] turns the ribbon to face it; a flat ribbon is a hairline from a chase camera.
+## Returns {vertices, uvs, alphas}: two vertices per point as a triangle strip. Oldest point first; the image's left edge (u 0) is the head, at the newest point. A finite [param eye] turns the ribbon to face it; a flat ribbon is a hairline from a chase camera.
 static func strip(points: PackedVector3Array, ages: PackedFloat32Array, width: float, lifetime: float, eye := Vector3.INF) -> Dictionary:
 	var verts := PackedVector3Array()
 	var uvs := PackedVector2Array()
@@ -19,7 +19,7 @@ static func strip(points: PackedVector3Array, ages: PackedFloat32Array, width: f
 			side = dir.cross(Vector3.RIGHT)
 		side = side.normalized() * (width * 0.5)
 		var life := clampf(1.0 - ages[i] / maxf(lifetime, 0.001), 0.0, 1.0)
-		var u := float(i) / float(n - 1)
+		var u := 1.0 - float(i) / float(n - 1)
 		verts.append(points[i] - side)
 		verts.append(points[i] + side)
 		uvs.append(Vector2(u, 0.0))
