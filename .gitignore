@@ -16,6 +16,7 @@ Thumbs.db
 
 # Linked addons
 /addons/gs_core
+/addons/gs_sim
 /addons/gs_cloud
 /addons/gs_workbench
 /addons/gs_profile

@@ -45,6 +45,12 @@ All defs and images of a server ship as a single gs-cloud pack (`trails/<hash>`)
 
 `GSTrailEmitter` (Node3D) resolves a `GSNodeRef` to the player node and samples its global position each physics tick. A point is added once the target moved `trail_min_step`; points older than `lifetime` are dropped; the count is capped (`trail_max_points`). The ribbon is an `ImmediateMesh` rebuilt per frame only when it changed, and not at all when `DisplayServer` is headless (the point list is still kept, so tests and servers see the same data). Distance culling and a global on/off cvar (`trail_enabled`) are for low-end clients. `GSTrailEmitter2D` is the same ribbon for a Node2D figure; the client picks by the figure's type.
 
+### Native, and extending it
+
+With gs-sim's library present each emitter keeps its points in a `GSSimWornTrail`, which ages, records, builds and draws the ribbon in one call. `GSTrailNative.enabled = false` keeps emitters made afterwards in GDScript, and so does a missing library or class.
+
+Extension points, the same on both paths: the `GSTrailDef` and `GSTrailConfig` fields (read every step, so they may change at any time), `lift`, `target`, `units`, `trail_units()` on a 2D figure, and `set_trail`, `units_now`, `_lifetime` and `_material` in a subclass. A subclass that overrides a method named in an emitter's `HOOKS` runs in GDScript, logged once on the `native` channel. The members `_points`, `_times` and `_clock` are the script path's state; call `point_count()` or `geometry()` instead.
+
 ## Store integration contract (built, website-city branch `task/gs-trail-store`)
 
 The TMC backend owns prices, purchases and entitlements. `GSTrailBackendHttp` follows these routes; every path and the player query parameter is a field, set from `trail.yml` keys `trail_{catalog,equipped,purchase,uploads,server_catalog,entitlements}_path` and `trail_player_param` through `apply_config`.
