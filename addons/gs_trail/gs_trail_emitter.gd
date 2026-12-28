@@ -63,27 +63,14 @@ func point_count() -> int:
 
 
 func _physics_process(delta: float) -> void:
-	if _target != null and is_instance_valid(_target):
-		sample(_target.global_position, delta)
-	else:
-		sample(Vector3.INF, delta)
+	if _native != null:
+		_native.follow(self, _target, delta)  # perf-lint: allow dynamic_call (gs-sim is asked by name)
 
 
 ## Advances time by [param delta] and records [param pos] when it moved far enough. INF only ages the ribbon. Public so a test or a server without physics can drive it.
 func sample(pos: Vector3, delta: float) -> void:
-	if _native == null:
-		return
-	var recording := GSTrailNative.set_rules(_native, def, config, 1.0)
-	var eye := Vector3.INF
-	var into := Transform3D.IDENTITY
-	if recording and _mesh != null:
-		_native.set_look(GSTrailNative.width_of(def, config), def.lifetime, lift, def.color, config.cull_distance)  # perf-lint: allow dynamic_call (gs-sim is asked by name)
-		if is_inside_tree():
-			var cam := get_viewport().get_camera_3d()
-			if cam != null:
-				eye = cam.global_position
-			into = global_transform.affine_inverse()
-	_native.step(delta, pos, recording, eye, into)  # perf-lint: allow dynamic_call (gs-sim is asked by name)
+	if _native != null:
+		_native.sample(self, pos, delta)  # perf-lint: allow dynamic_call (gs-sim is asked by name)
 
 
 func _material() -> StandardMaterial3D:

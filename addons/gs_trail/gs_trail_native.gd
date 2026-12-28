@@ -1,7 +1,7 @@
 class_name GSTrailNative
 extends RefCounted
 
-## The ribbon of an emitter is GameSpice Sim's GSSimWornTrail: it owns the points and draws them. There is no script
+## The ribbon of an emitter is GameSpice Sim's GSSimWornTrail: it owns the points, reads the emitter and draws them. There is no script
 ## twin; without the library one error says so and nothing is drawn.
 
 const CLASS := &"GSSimWornTrail"
@@ -17,16 +17,6 @@ static func ribbon() -> RefCounted:
 		_told = true
 		push_error("gs-trail needs GameSpice Sim (GSSimWornTrail); trails are not drawn")
 	return null
-
-
-## Passes [param def] and [param config] on; both may change at any time, so an emitter does this each step. Returns
-## whether a point may be recorded.
-static func set_rules(ribbon: RefCounted, def: GSTrailDef, config: GSTrailConfig, per_metre: float) -> bool:
-	if def == null:
-		ribbon.set_rules(0.0, 0.0, 0.0, 0)  # perf-lint: allow dynamic_call (gs-sim is asked by name)
-		return false
-	ribbon.set_rules(lifetime_of(def, config), config.min_step * per_metre, config.teleport_distance * per_metre, config.max_points)  # perf-lint: allow dynamic_call (gs-sim is asked by name)
-	return config.enabled
 
 
 ## Seconds a point of [param def] lives under [param config].

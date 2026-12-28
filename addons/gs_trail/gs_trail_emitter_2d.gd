@@ -58,17 +58,14 @@ func units_now() -> float:
 
 
 func _process(delta: float) -> void:
-	var figure := get_parent() as Node2D
-	sample(figure.global_position if figure != null and figure.is_visible_in_tree() else Vector2.INF, delta)
+	if _native != null:
+		_native.follow_flat(self, delta)  # perf-lint: allow dynamic_call (gs-sim is asked by name)
 
 
 ## Advances time by [param delta] and records [param pos] when it moved far enough. INF only ages the ribbon.
 func sample(pos: Vector2, delta: float) -> void:
-	if _native == null:
-		return
-	var recording := GSTrailNative.set_rules(_native, def, config, units_now())
-	_native.step_flat(delta, pos, recording)  # perf-lint: allow dynamic_call (gs-sim is asked by name)
-	queue_redraw()
+	if _native != null:
+		_native.sample_flat(self, pos, delta)  # perf-lint: allow dynamic_call (gs-sim is asked by name)
 
 
 func _lifetime() -> float:
@@ -100,7 +97,6 @@ func _draw() -> void:
 	if _native == null or def == null:
 		return
 	var texture := registry.texture_for(def.id) if registry != null else null
-	_native.set_look(GSTrailNative.width_of(def, config) * units_now(), _lifetime(), 0.0, def.color, 0.0)  # perf-lint: allow dynamic_call (gs-sim is asked by name)
 	_native.draw_flat(get_canvas_item(), texture.get_rid() if texture != null else RID())  # perf-lint: allow dynamic_call (gs-sim is asked by name)
 
 

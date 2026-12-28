@@ -7,14 +7,13 @@ addons/gs_trail/client/gs_trail_client.gd::emitter_of::hot_gdscript	2
 addons/gs_trail/client/gs_trail_client.gd::pack_from_rules::hot_gdscript	1
 addons/gs_trail/client/gs_trail_client.gd::receive::hot_gdscript	15
 addons/gs_trail/client/gs_trail_client.gd::refresh::hot_gdscript	2
-addons/gs_trail/gs_trail_emitter.gd::_physics_process::hot_gdscript	4
-addons/gs_trail/gs_trail_emitter.gd::_sample_native::hot_gdscript	11
+addons/gs_trail/gs_trail_emitter.gd::_physics_process::hot_gdscript	2
 addons/gs_trail/gs_trail_emitter.gd::point_count::hot_gdscript	1
-addons/gs_trail/gs_trail_emitter.gd::sample::hot_gdscript	24
+addons/gs_trail/gs_trail_emitter.gd::sample::hot_gdscript	2
 addons/gs_trail/gs_trail_emitter.gd::set_trail::hot_gdscript	5
 addons/gs_trail/gs_trail_emitter_2d.gd::_lifetime::hot_gdscript	3
 addons/gs_trail/gs_trail_emitter_2d.gd::_process::hot_gdscript	2
-addons/gs_trail/gs_trail_emitter_2d.gd::sample::hot_gdscript	23
+addons/gs_trail/gs_trail_emitter_2d.gd::sample::hot_gdscript	2
 addons/gs_trail/gs_trail_emitter_2d.gd::units_now::hot_gdscript	4
 addons/gs_trail/gs_trail_equip.gd::forget::hot_gdscript	2
 addons/gs_trail/gs_trail_equip.gd::revalidate::hot_gdscript	6
