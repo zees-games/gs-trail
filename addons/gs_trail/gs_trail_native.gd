@@ -1,30 +1,31 @@
 class_name GSTrailNative
 extends RefCounted
 
-## The Rust half of an emitter: GameSpice Sim's GSSimWornTrail, which owns the points and draws the ribbon. Without the
-## library, with [member enabled] off, or for a subclass that overrides what it replaces, the emitter runs its script.
+## The ribbon of an emitter is GameSpice Sim's GSSimWornTrail: it owns the points and draws them. There is no script
+## twin; without the library one error says so and nothing is drawn.
 
 const CLASS := &"GSSimWornTrail"
 
-## Off keeps emitters made from now on in GDScript.
-static var enabled := true
+static var _told := false
 
 
-## A new ribbon for [param emitter], or null for the script path. [param hooks] are the methods of [param base] a
-## subclass may override that the Rust half would not call.
-static func ribbon_for(emitter: Node, base: Script, hooks: PackedStringArray) -> RefCounted:
-	if not enabled or not ClassDB.class_exists(CLASS) or GSNativeHooks.overridden(emitter, base, hooks, "worn trail"):
-		return null
-	return ClassDB.instantiate(CLASS)
+## A new ribbon, or null (told once) when GameSpice Sim is not there.
+static func ribbon() -> RefCounted:
+	if ClassDB.class_exists(CLASS):
+		return ClassDB.instantiate(CLASS)
+	if not _told:
+		_told = true
+		push_error("gs-trail needs GameSpice Sim (GSSimWornTrail); trails are not drawn")
+	return null
 
 
 ## Passes [param def] and [param config] on; both may change at any time, so an emitter does this each step. Returns
 ## whether a point may be recorded.
 static func set_rules(ribbon: RefCounted, def: GSTrailDef, config: GSTrailConfig, per_metre: float) -> bool:
 	if def == null:
-		ribbon.set_rules(0.0, 0.0, 0.0, 0)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
+		ribbon.set_rules(0.0, 0.0, 0.0, 0)  # perf-lint: allow dynamic_call (gs-sim is asked by name)
 		return false
-	ribbon.set_rules(lifetime_of(def, config), config.min_step * per_metre, config.teleport_distance * per_metre, config.max_points)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
+	ribbon.set_rules(lifetime_of(def, config), config.min_step * per_metre, config.teleport_distance * per_metre, config.max_points)  # perf-lint: allow dynamic_call (gs-sim is asked by name)
 	return config.enabled
 
 

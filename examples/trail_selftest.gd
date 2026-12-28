@@ -3,7 +3,7 @@ extends Node
 ## Exercises gs-trail headless: defs, upload validation, registry and index, equip rules, ribbon maths, the emitter and config.
 
 const SECTIONS := 9
-const CHECKS := 113
+const CHECKS := 112
 
 var _passed := 0
 var _failed := 0
@@ -259,26 +259,20 @@ class LoudEmitter extends GSTrailEmitter:
 
 func _test_native() -> void:
 	_section("native")
-	var walk: Array[Vector2] = [Vector2.ZERO, Vector2(3, 0), Vector2(30, 5), Vector2(60, 40), Vector2(9000, 0), Vector2(9040, 10)]
-	var native := GSTrailEmitter2D.new()
-	GSTrailNative.enabled = false
-	var script := GSTrailEmitter2D.new()
-	_check(script._native == null, "GSTrailNative.enabled off keeps an emitter in script")
-	GSTrailNative.enabled = true
-	for em: GSTrailEmitter2D in [native, script]:
-		em.set_process(false)
-		add_child(em)
-		em.set_trail(_def("flat"))
-		for at in walk:
-			em.sample(at, 0.1)
-	_check(native.point_count() == 2 and script.point_count() == 2, "both paths keep the same points")
-	_check(native.geometry() == script.geometry(), "both paths make the same ribbon")
+	var flat := GSTrailEmitter2D.new()
+	flat.set_process(false)
+	add_child(flat)
+	flat.set_trail(_def("flat"))
+	for at: Vector2 in [Vector2.ZERO, Vector2(3, 0), Vector2(30, 5), Vector2(60, 40), Vector2(9000, 0), Vector2(9040, 10)]:
+		flat.sample(at, 0.1)
+	_check(flat.point_count() == 2, "a teleport leaves only the points after it")
+	_check((flat.geometry()["vertices"] as PackedVector2Array).size() == 4, "two points make one quad")
 	var loud := LoudEmitter.new()
 	add_child(loud)
 	loud.set_trail(_def("loud"))
 	loud.sample(Vector3.ZERO, 0.1)
-	_check(loud._native == null and loud.seen == 1 and loud.point_count() == 1, "a game's sample override runs with native on")
-	for em: Node in [native, script, loud]:
+	_check(loud._native != null and loud.seen == 1 and loud.point_count() == 1, "a game's sample override runs with native on")
+	for em: Node in [flat, loud]:
 		em.queue_free()
 
 

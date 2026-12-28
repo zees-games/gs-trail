@@ -25,7 +25,7 @@ A ready-to-play bundle is not available yet; it is planned with the games' next 
 | Addon folders (`addons/`) | 1 | `gs_trail` |
 | Headless self-test scenes (`examples/`) | 6 |  |
 
-Needs gs-core API 68. gs-sim is optional: with its library the ribbons are built in Rust ([how to extend them](docs/design.md#native-and-extending-it)).
+Needs gs-core API 68. gs-sim is required to draw: the ribbons are built in Rust ([how to extend them](docs/design.md#native-and-extending-it)).
 
 ## Install
 

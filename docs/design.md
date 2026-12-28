@@ -47,9 +47,9 @@ All defs and images of a server ship as a single gs-cloud pack (`trails/<hash>`)
 
 ### Native, and extending it
 
-With gs-sim's library present each emitter keeps its points in a `GSSimWornTrail`, which ages, records, builds and draws the ribbon in one call. `GSTrailNative.enabled = false` keeps emitters made afterwards in GDScript, and so does a missing library or class.
+Each emitter keeps its points in gs-sim's `GSSimWornTrail`, which ages, records, builds and draws the ribbon in one call. There is no script twin: without the library one error is pushed and no ribbon is drawn.
 
-Extension points, the same on both paths: the `GSTrailDef` and `GSTrailConfig` fields (read every step, so they may change at any time), `lift`, `target`, `units`, `trail_units()` on a 2D figure, and `set_trail`, `units_now`, `_lifetime` and `_material` in a subclass. A subclass that overrides a method named in an emitter's `HOOKS` runs in GDScript, logged once on the `native` channel. The members `_points`, `_times` and `_clock` are the script path's state; call `point_count()` or `geometry()` instead.
+Extension points: the `GSTrailDef` and `GSTrailConfig` fields (read every step, so they may change at any time), `lift`, `target`, `units`, `trail_units()` on a 2D figure, and `set_trail`, `units_now`, `_lifetime` and `_material` in a subclass. A subclass may override `sample` and call `super.sample`; an override of `clear` is not called when a teleport starts the ribbon again. Read the ribbon through `point_count()` or `geometry()`.
 
 ## Store integration contract (built, website-city branch `task/gs-trail-store`)
 
