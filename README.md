@@ -6,6 +6,12 @@ GameSpice addon, MIT, built with Claude Code. `trail_selftest.tscn`, `ui_selftes
 
 **Licensing: this addon provides upload and display only. It ships no art; whoever uploads an image is responsible for having the right to distribute it.**
 
+## Screenshots
+
+| Trails on a runner | Trail store page |
+| --- | --- |
+| ![Trails behind a runner](docs/trail-shot.png) | ![Trail store page in the menu](docs/trail-store.png) |
+
 ## Download / Getting started
 
 This is a GameSpice addon, not a standalone game. Install [Godot 4.7](https://godotengine.org/download), then let [gs-bootstrap](https://github.com/gamespice-platform/bootstrap) clone the projects and link the addons:
