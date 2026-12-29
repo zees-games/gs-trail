@@ -12,7 +12,7 @@ This is a GameSpice addon, not a standalone game. Install [Godot 4.7](https://go
 
 ```bash
 git clone https://github.com/gamespice-platform/bootstrap.git
-cd gs-bootstrap
+cd bootstrap
 ./bootstrap.sh
 ```
 
