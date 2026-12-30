@@ -10,7 +10,7 @@ GameSpice addon, MIT, built with Claude Code. `trail_selftest.tscn`, `ui_selftes
 
 | Trails on a runner | Trail store page |
 | --- | --- |
-| ![Trails behind a runner](docs/trail-shot.png) | ![Trail store page in the menu](docs/trail-store.png) |
+| ![Trails behind a runner](https://raw.githubusercontent.com/zees-games/gs-trail/main/docs/trail-shot.png) | ![Trail store page in the menu](https://raw.githubusercontent.com/zees-games/gs-trail/main/docs/trail-store.png) |
 
 ## Download / Getting started
 
@@ -86,6 +86,10 @@ Zee's Games is a collection of games I made on GameSpice, for demonstration and 
 No shipped game uses it yet; the example scene shows it.
 
 The whole collection is at [zeesgames.com](https://zeesgames.com).
+
+## Documentation
+
+- [`docs/design.md`](docs/design.md): A trail is an image that follows a player as they move.
 
 ## Status
 
