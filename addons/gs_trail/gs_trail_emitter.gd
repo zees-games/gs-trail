@@ -44,15 +44,6 @@ func _ready() -> void:
 			_native.attach(_mesh)  # perf-lint: allow dynamic_call (gs-sim is asked by name)
 
 
-## Chooses what is drawn. A null def clears the ribbon.
-func set_trail(p_def: GSTrailDef) -> void:
-	def = p_def
-	if def == null:
-		clear()
-	if _mesh_node != null:
-		_mesh_node.material_override = null if def == null else _material()
-
-
 func clear() -> void:
 	if _native != null:
 		_native.clear()  # perf-lint: allow dynamic_call (gs-sim is asked by name)
@@ -66,19 +57,6 @@ func point_count() -> int:
 func sample(pos: Vector3, delta: float) -> void:
 	if _native != null:
 		_native.sample(self, pos, delta)  # perf-lint: allow dynamic_call (gs-sim is asked by name)
-
-
-func _material() -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.vertex_color_use_as_albedo = true
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.texture_repeat = false
-	m.blend_mode = {"add": BaseMaterial3D.BLEND_MODE_ADD, "mul": BaseMaterial3D.BLEND_MODE_MUL}.get(def.blend, BaseMaterial3D.BLEND_MODE_MIX)
-	if registry != null:
-		m.albedo_texture = registry.texture_for(def.id)
-	return m
 
 
 func describe() -> String:

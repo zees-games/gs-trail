@@ -1,5 +1,5 @@
 class_name GSTrailClient
-extends RefCounted
+extends GSSimTrailClient
 
 ## The client half of player trails: asks the server to equip, and draws a ribbon behind every player the server says wears one. An id is drawn from the loaded pack, or from the def the server sent with it, whose image is downloaded once through [member image_fn]; an id with neither draws nothing.
 
@@ -60,17 +60,6 @@ func request(id: String) -> GSResult:
 func refresh() -> void:
 	for actor: int in worn:
 		_apply(actor)
-
-
-## Draws only the wearers whose figure has no ribbon yet: cheap enough to call every second while figures come and go. Returns how many ribbons it added.
-func apply_missing() -> int:
-	var drawn := 0
-	for actor: int in worn:
-		var figure: Node = node_for.call(actor) if node_for.is_valid() else null
-		if figure != null and is_instance_valid(figure) and emitter_of(figure) == null:
-			_apply(actor)
-			drawn += 1 if emitter_of(figure) != null else 0
-	return drawn
 
 
 ## The ribbon on [param figure], or null; a freed one does not count.
@@ -146,41 +135,6 @@ func _on_message(message: GSNetMessage) -> void:
 	var m := message as GSTrailMessage
 	if m != null:
 		receive(m.actor, m.id)
-
-
-func _apply(actor: int) -> void:
-	var figure: Node = node_for.call(actor) if node_for.is_valid() else null
-	if figure == null or not is_instance_valid(figure):
-		return
-	var old := emitter_of(figure)
-	if old != null:
-		old.queue_free()
-	if figure.has_meta(EMITTER_META):
-		figure.remove_meta(EMITTER_META)
-	var id: String = worn.get(actor, "")
-	var def: Object = registry.call(&"get_def", id) if registry != null and not id.is_empty() else null
-	var script := load(EMITTER_2D_SCRIPT if figure is Node2D else EMITTER_SCRIPT) as GDScript
-	if def == null or script == null or _awaiting_image(def as GSTrailDef):
-		return
-	var emitter: Node = script.new()
-	emitter.set(&"registry", registry)
-	figure.add_child(emitter)
-	emitter.call(&"set_trail", def)
-	figure.set_meta(EMITTER_META, emitter)
-
-
-## True while [param def]'s image is on its way (the ribbon is drawn when it lands). Starts the download; after a failure the ribbon is drawn without its image.
-func _awaiting_image(def: GSTrailDef) -> bool:
-	var reg := registry as GSTrailRegistry
-	if def == null or reg == null or not reg.is_remote(def.id) or reg.has_image(def.id) or not image_fn.is_valid():
-		return false
-	if _fetching.has(def.image_url):
-		return true
-	if _failed_at.has(def.image_url) and Time.get_ticks_msec() - int(_failed_at[def.image_url]) < IMAGE_RETRY_MS:
-		return false
-	_fetching[def.image_url] = true
-	_fetch_image.call_deferred(def)  # perf-lint: allow dynamic_call once per image
-	return true
 
 
 func _fetch_image(def: GSTrailDef) -> void:

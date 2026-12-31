@@ -15,6 +15,7 @@ var registry: GSTrailRegistry
 
 ## The Rust ribbon, or null without GameSpice Sim: it keeps the points and draws them.
 var _native: RefCounted
+var _image: Texture2D = null
 
 
 func _init() -> void:
@@ -25,18 +26,6 @@ func _ready() -> void:
 	top_level = true
 	show_behind_parent = true
 	global_transform = Transform2D.IDENTITY
-
-
-## Chooses what is drawn. A null def clears the ribbon.
-func set_trail(p_def: GSTrailDef) -> void:
-	def = p_def
-	if def == null:
-		clear()
-	var mat := CanvasItemMaterial.new()
-	var blend := def.blend if def != null else "mix"
-	mat.blend_mode = {"add": CanvasItemMaterial.BLEND_MODE_ADD, "mul": CanvasItemMaterial.BLEND_MODE_MUL}.get(blend, CanvasItemMaterial.BLEND_MODE_MIX)
-	material = mat
-	queue_redraw()
 
 
 func clear() -> void:
@@ -86,13 +75,6 @@ func geometry() -> Dictionary:
 	for v: Vector3 in s["vertices"]:
 		flat.append(Vector2(v.x, v.y))
 	return {"vertices": flat, "uvs": s["uvs"], "alphas": s["alphas"]}
-
-
-func _draw() -> void:
-	if _native == null or def == null:
-		return
-	var texture := registry.texture_for(def.id) if registry != null else null
-	_native.draw_flat(get_canvas_item(), texture.get_rid() if texture != null else RID())  # perf-lint: allow dynamic_call (gs-sim is asked by name)
 
 
 func describe() -> String:
