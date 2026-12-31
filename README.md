@@ -2,6 +2,8 @@
 
 Players equip a trail, an image ribbon that follows them as they move. Operators upload trails and choose who may wear them: everyone, or only some groups (donators, say). The server decides what a player may wear, and clients get the images either as one pack before joining or, for trails from a site's catalog, one by one when a wearer is first seen. Design notes: [docs/design.md](docs/design.md).
 
+Requires Godot 4.7+.
+
 GameSpice addon, MIT, built with Claude Code. `trail_selftest.tscn`, `ui_selftest.tscn` and `http_selftest.tscn` in `examples/` run headless. The games in [Zee's Games](https://zeesgames.com) are built on GameSpice addons and run on live servers; this addon is not in any of them yet. Bug reports go to the [issue tracker](https://github.com/zees-games/gs-trail/issues).
 
 **Licensing: this addon provides upload and display only. It ships no art; whoever uploads an image is responsible for having the right to distribute it.**
@@ -14,7 +16,7 @@ GameSpice addon, MIT, built with Claude Code. `trail_selftest.tscn`, `ui_selftes
 
 ## Download / Getting started
 
-This is a GameSpice addon, not a standalone game. Install [Godot 4.7](https://godotengine.org/download), then let [gs-bootstrap](https://github.com/gamespice-platform/bootstrap) clone the projects and link the addons:
+This is a GameSpice addon, not a standalone game. Install [Godot 4.7+](https://godotengine.org/download), then let [gs-bootstrap](https://github.com/gamespice-platform/bootstrap) clone the projects and link the addons:
 
 ```bash
 git clone https://github.com/gamespice-platform/bootstrap.git
@@ -35,7 +37,7 @@ Needs gs-core API 68. gs-sim is required to draw: the ribbons are built in Rust 
 
 ## Install
 
-1. Get [Godot 4.7](https://godotengine.org/download).
+1. Get [Godot 4.7+](https://godotengine.org/download).
 2. Either use [gs-bootstrap](https://github.com/gamespice-platform/bootstrap), which clones every project and links the addons, or copy `addons/gs_trail/` and its dependencies into your project and enable gs-trail in *Project > Project Settings > Plugins*.
 
 ## Use
