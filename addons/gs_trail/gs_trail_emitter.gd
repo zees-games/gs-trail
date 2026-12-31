@@ -1,5 +1,5 @@
 class_name GSTrailEmitter
-extends Node3D
+extends GSSimTrailNode
 
 ## Follows a node and keeps a ribbon of where it has been. Place it anywhere; the target comes from a GSNodeRef.
 
@@ -60,11 +60,6 @@ func clear() -> void:
 
 func point_count() -> int:
 	return 0 if _native == null else int(_native.count())  # perf-lint: allow dynamic_call (gs-sim is asked by name)
-
-
-func _physics_process(delta: float) -> void:
-	if _native != null:
-		_native.follow(self, _target, delta)  # perf-lint: allow dynamic_call (gs-sim is asked by name)
 
 
 ## Advances time by [param delta] and records [param pos] when it moved far enough. INF only ages the ribbon. Public so a test or a server without physics can drive it.

@@ -1,5 +1,5 @@
 class_name GSTrailEmitter2D
-extends Node2D
+extends GSSimTrail2DNode
 
 ## The ribbon of a 2D game: follows its parent and draws where it has been, under it. Trails are measured in metres and a 2D world is not, so the figure says how many of its units make one: `trail_units() -> float` on the figure, else [member units].
 
@@ -55,11 +55,6 @@ func units_now() -> float:
 	if figure != null and figure.has_method(UNITS_METHOD):
 		return maxf(float(figure.call(UNITS_METHOD)), 0.001)
 	return maxf(units, 0.001)
-
-
-func _process(delta: float) -> void:
-	if _native != null:
-		_native.follow_flat(self, delta)  # perf-lint: allow dynamic_call (gs-sim is asked by name)
 
 
 ## Advances time by [param delta] and records [param pos] when it moved far enough. INF only ages the ribbon.
