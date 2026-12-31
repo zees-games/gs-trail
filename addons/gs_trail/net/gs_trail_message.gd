@@ -1,7 +1,7 @@
 class_name GSTrailMessage
 extends GSNetMessage
 
-## A player's equipped trail id. A client asks (id, "" to take it off); the server checks and tells everyone (actor, id). Only the id travels: the image comes in the server's trail pack.
+## A player's equipped trail id. A client asks (id, "" to take it off); the server checks and tells everyone (actor, id). Only the id travels: the image comes in the server's trail pack. GameSpice Sim names, writes, reads and checks it (game_wire.rs).
 
 const NAME := &"trail.equip"
 const MAX_ID := 32
@@ -11,35 +11,9 @@ var actor: int = 0
 var id: String = ""
 
 
-func _type_name() -> StringName:
-	return NAME
-
-
-func _write(w: GSNetWriter) -> void:
-	w.write_varint(actor)
-	w.write_string(id, MAX_ID)
-
-
-func _read(r: GSNetReader) -> void:
-	actor = r.read_varint()
-	id = r.read_string(MAX_ID)
-
-
-func _validate() -> GSResult:
-	if not valid_wire_id(id):
-		return GSResult.fail(GSError.CODE_INVALID, "trail id out of range or has a character outside a-z, 0-9, _")
-	return GSResult.success(true)
-
-
 ## An id as it may travel: empty (take it off) or up to [constant MAX_ID] of a-z, 0-9, _.
 static func valid_wire_id(p_id: String) -> bool:
-	if p_id.length() > MAX_ID:
-		return false
-	for i in p_id.length():
-		var c := p_id.unicode_at(i)
-		if not ((c >= 97 and c <= 122) or (c >= 48 and c <= 57) or c == 95):
-			return false
-	return true
+	return GSSimTrailClient.wire_id_ok(p_id)
 
 
 ## Registers the type on [param net]'s manager: call on both ends, before the schema is sealed. Idempotent.

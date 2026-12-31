@@ -31,13 +31,7 @@ const ACCESS_GROUPS := "groups"
 
 
 static func valid_id(s: String) -> bool:
-	if s.is_empty() or s.length() > 32:
-		return false
-	for i in s.length():
-		var c := s.unicode_at(i)
-		if not ((c >= 97 and c <= 122) or (c >= 48 and c <= 57) or c == 95):
-			return false
-	return true
+	return not s.is_empty() and GSSimTrailClient.wire_id_ok(s)
 
 
 ## https, or http to this machine (a dev site): nothing else is ever downloaded.
