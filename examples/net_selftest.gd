@@ -39,7 +39,7 @@ func _net(server: bool) -> GSNetManager:
 
 
 func _decode(net: GSNetManager, payload: PackedByteArray) -> GSTrailMessage:
-	var read := net.messages.decode(GSNetReader.new(payload), 1, false)
+	var read: GSResult = net.messages.decode(GSNetReader.new(payload), 1, false)
 	return read.value as GSTrailMessage if read.ok else null
 
 
