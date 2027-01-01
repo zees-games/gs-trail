@@ -19,7 +19,7 @@ static func serve(server: Object, relay: GSTrailRelay, refresh_fn: Callable = Ca
 		if refresh_fn.is_valid() and GSTrailMessage.valid_wire_id(id) and not relay.allows(peer_id, id):
 			await refresh_fn.call(peer_id, id)
 		var _res := relay.receive(peer_id, id))
-	relay.send_fn = func(actor: int, id: String, to_peer: int) -> void:
+	relay.send_fn = func(actor: int, id: String, to_peer: int) -> void:  # hot-script: hook callback for events, setup or a script override, not on a traced tick path. Per-tick work here: WRITE IT IN RUST.
 		var payload := {"actor": actor, "id": id}
 		var def := relay.equip.registry.get_def(id) if relay.equip != null else null
 		var drawn_as := def.wire() if def != null else {}
@@ -39,7 +39,7 @@ static func attach(link: Object, client: GSTrailClient) -> GSResult:
 		var actor: Variant = payload.get("actor", 0)
 		var def: Variant = payload.get("def", {})
 		client.receive(int(actor) if actor is int or actor is float else 0, _id(payload), def if def is Dictionary else {}))
-	client.send_fn = func(id: String) -> bool:
+	client.send_fn = func(id: String) -> bool:  # hot-script: hook callback for events, setup or a script override, not on a traced tick path. Per-tick work here: WRITE IT IN RUST.
 		return is_instance_valid(link) and bool(link.send_kind(KIND, {"id": id}, LANE_EVENT))
 	return GSResult.success(client)
 
