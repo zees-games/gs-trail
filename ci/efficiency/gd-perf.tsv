@@ -1,7 +1,6 @@
 # gd-perf
 # Baselines only shrink: scripts/<gate> --update lowers or drops entries and refuses to add.
 addons/gs_trail/client/gs_trail_client.gd::<members>::untyped_array	1
-addons/gs_trail/client/gs_trail_client.gd::_apply::dynamic_call	4
 addons/gs_trail/client/gs_trail_client.gd::fetch_pack::untyped_array	1
 addons/gs_trail/client/gs_trail_client.gd::pack_from_rules::untyped_array	1
 addons/gs_trail/gs_trail_equip.gd::<members>::untyped_array	2

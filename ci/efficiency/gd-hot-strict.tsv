@@ -3,14 +3,9 @@
 addons/gs_trail/gs_trail_config.gd::limits::unported_gdscript	1
 addons/gs_trail/gs_trail_config.gd::parse_pack::unported_gdscript	8
 addons/gs_trail/gs_trail_def.gd::wire::unported_gdscript	6
-addons/gs_trail/gs_trail_native.gd::lifetime_of::unported_gdscript	1
-addons/gs_trail/gs_trail_native.gd::width_of::unported_gdscript	1
 addons/gs_trail/gs_trail_registry.gd::add_remote::unported_gdscript	8
 addons/gs_trail/gs_trail_registry.gd::count::unported_gdscript	1
 addons/gs_trail/gs_trail_registry.gd::get_def::unported_gdscript	1
-addons/gs_trail/gs_trail_registry.gd::has_image::unported_gdscript	1
-addons/gs_trail/gs_trail_registry.gd::image_bytes::unported_gdscript	4
-addons/gs_trail/gs_trail_registry.gd::is_remote::unported_gdscript	1
 addons/gs_trail/gs_trail_registry.gd::may_equip::unported_gdscript	12
 addons/gs_trail/gs_trail_registry.gd::set_image::unported_gdscript	14
 addons/gs_trail/ui/gs_trail_screen.gd::_worn::unported_gdscript	1
