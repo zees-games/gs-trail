@@ -2,7 +2,7 @@ extends Node
 
 ## Player trails over gs-net: the relay checks a request with GSTrailEquip and tells everyone, a refused request is answered with the id still worn, a late joiner hears who wears what, the client draws one emitter per wearer, and the pre-join hook fetches the pack. Needs gs-trail linked into addons/.
 
-const CHECKS := 40
+const CHECKS := 45
 
 var _passed := 0
 var _failed := 0
@@ -117,6 +117,32 @@ func _test_cooldown(registry: GSTrailRegistry) -> void:
 	_ask(server2, 5, "spark")
 	_ask(server2, 5, "")
 	_check(slow.worn(5) == "spark", "the equip cooldown applies through the relay")
+
+
+## A peer gets a burst of requests; the rest neither reach the catalog refresh nor get an answer until its allowance comes back.
+func _test_flood(registry: GSTrailRegistry) -> void:
+	var clock := [0]
+	var equip := GSTrailEquip.new(registry)
+	equip.now_ms = func() -> int: return clock[0]
+	var server := FakeEnd.new()
+	var relay := GSTrailRelay.create(equip)
+	var refreshed := []
+	var _s := GSTrailEnvelope.serve(server, relay, func(_p: int, id: String) -> void: refreshed.append(id))
+	relay.add_peer(7)
+	var ask: Callable = server.envelope.kinds[GSTrailEnvelope.KIND]
+	for i in 50:
+		ask.call(7, {"id": "nonesuch"})
+	_check(refreshed.size() == relay.request_burst, "a flood reaches the refresh only as often as the burst")
+	_check(server.sent.size() == relay.request_burst, "requests over the burst get no answer")
+	ask.call(9, {"id": "nonesuch"})
+	_check(refreshed.size() == relay.request_burst + 1, "another peer keeps its own allowance")
+	clock[0] = 1000
+	ask.call(7, {"id": "nonesuch"})
+	ask.call(7, {"id": "nonesuch"})
+	_check(refreshed.size() == relay.request_burst + 2, "one request comes back per refill interval")
+	relay.remove_peer(7)
+	ask.call(7, {"id": "nonesuch"})
+	_check(refreshed.size() == relay.request_burst + 3, "a peer that left starts fresh")
 
 
 func _test_client(registry: GSTrailRegistry) -> void:
@@ -271,6 +297,7 @@ func _run() -> void:
 		var _a := registry.add(d, _png())
 	_test_relay(registry)
 	_test_cooldown(registry)
+	_test_flood(registry)
 	await _test_client(registry)
 	await _test_catalog()
 	await _test_prejoin()

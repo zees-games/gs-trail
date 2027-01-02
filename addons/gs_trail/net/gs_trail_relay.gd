@@ -15,6 +15,13 @@ var entitlements_fn: Callable = Callable()
 
 ## func(actor: int, id: String, to_peer: int) -> void: replaces the net, so a host can carry trails on another channel (see GSTrailEnvelope). to_peer 0 is everyone.
 var send_fn: Callable = Callable()
+## How many requests a peer may make at once before the rest are dropped without an answer; 0 is unlimited.
+var request_burst := 10
+## Seconds for a peer to get one request back.
+var request_refill_sec := 1.0
+## peer -> requests left, and the [member GSTrailEquip.now_ms] they were counted at.
+var _allowance: Dictionary[int, float] = {}
+var _counted_at: Dictionary[int, int] = {}
 var _net: GSNetManager = null
 var _peers: Dictionary = {}
 
@@ -61,8 +68,11 @@ func add_peer(peer_id: int) -> void:
 
 
 ## A player left: forget their choice and tell everyone to drop the ribbon.
+# hot-script: rules runs once per equip request or departure, never per tick
 func remove_peer(peer_id: int) -> void:
 	_peers.erase(peer_id)
+	_allowance.erase(peer_id)
+	_counted_at.erase(peer_id)
 	equip.call(&"forget", peer_id)
 	_send(peer_id, "", 0)
 
@@ -88,10 +98,34 @@ func allows(peer: int, id: String) -> bool:
 	return reg != null and (reg as GSTrailRegistry).may_equip(id, _groups(peer), _entitlements(peer)).ok
 
 
-## A client asked to wear [param id]; the answer goes out through the net or [member send_fn]. Returns the refusal, if any.
-func receive(peer: int, id: String) -> GSResult:
-	if peer <= 0 or not GSTrailMessage.valid_wire_id(id):
-		return GSResult.fail(GSError.CODE_INVALID, "bad trail request")
+## Counts one request from [param peer] against its allowance; false when it has none left.
+# hot-script: rules runs once per equip request or departure, never per tick
+func _on_ask(peer: int) -> bool:
+	if request_burst <= 0:
+		return true
+	var now: int = equip.now_ms.call()
+	var back := (now - int(_counted_at.get(peer, now))) / maxf(request_refill_sec * 1000.0, 1.0)
+	var left := minf(float(request_burst), float(_allowance.get(peer, float(request_burst))) + back)
+	_allowance[peer] = left - 1.0 if left >= 1.0 else left
+	_counted_at[peer] = now
+	return left >= 1.0
+
+
+## One request off the wire: over-limit ones are dropped unanswered, and [param refresh_fn] (may await) runs before a request that would be refused.
+# hot-script: rules runs once per equip request or departure, never per tick
+func request(peer: int, id: String, refresh_fn: Callable = Callable()) -> void:
+	if not _on_ask(peer):
+		return
+	if refresh_fn.is_valid() and GSTrailMessage.valid_wire_id(id) and not allows(peer, id):
+		await refresh_fn.call(peer, id)
+	var _res := receive(peer, id, true)
+
+
+## A client asked to wear [param id]; the answer goes out through the net or [member send_fn]. Returns the refusal, if any. [param counted] is true when [method request] already counted it.
+# hot-script: rules runs once per equip request or departure, never per tick
+func receive(peer: int, id: String, counted: bool = false) -> GSResult:
+	if peer <= 0 or not GSTrailMessage.valid_wire_id(id) or not (counted or _on_ask(peer)):
+		return GSResult.fail(GSError.CODE_INVALID, "bad or too many trail requests")
 	var res: GSResult = equip.call(&"equip", peer, id, _groups(peer), _entitlements(peer))
 	if res.ok:
 		_send(peer, id, 0)

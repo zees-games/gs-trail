@@ -39,13 +39,7 @@ func submit(meta: Dictionary, image_bytes: PackedByteArray, declared_name: Strin
 	var def: GSTrailDef = made.value
 	if def.credit.is_empty():
 		def.credit = "%s (%s)" % [def.author, def.licence]
-	var old := registry.get_def(id)
-	if old != null:
-		registry.remove(id)
-	var added := registry.add(def, image_bytes)
-	if not added.ok and old != null:
-		var _back := registry.add(old, registry.image_bytes(id))
-	return added
+	return registry.replace(def, image_bytes)
 
 
 ## Writes trails.json, the images and licence.json into [member dir] (or [param to]). Removes images no trail names any more.

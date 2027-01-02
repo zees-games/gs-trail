@@ -3,7 +3,7 @@ extends Node
 ## Exercises gs-trail headless: defs, upload validation, registry and index, equip rules, ribbon maths, the emitter and config.
 
 const SECTIONS := 9
-const CHECKS := 112
+const CHECKS := 118
 
 var _passed := 0
 var _failed := 0
@@ -66,6 +66,9 @@ func _test_def() -> void:
 	_code(GSTrailDef.from_dict({"id": "a", "image": "a.png", "access": "groups"}), "invalid", "groups access needs groups")
 	_code(GSTrailDef.from_dict({"id": "a", "image": "a.png", "price": -1}), "invalid", "negative price refused")
 	_code(GSTrailDef.from_dict({"id": "a", "image": "a.png", "color": "zzz"}), "invalid", "bad colour refused")
+	_code(GSTrailDef.from_dict({"id": "a", "image": "a.png", "width": null}), "invalid", "a width that is no number is refused")
+	_code(GSTrailDef.from_dict({"id": "a", "image": "a.png", "price": [1]}), "invalid", "a price that is no number is refused")
+	_code(GSTrailDef.from_dict({"id": "a", "image": "a.png", "groups": 3}), "invalid", "groups that are no list are refused")
 	var d := _def("rt", "groups", ["vip"], 5)
 	var back := GSTrailDef.from_dict(d.to_dict()).value as GSTrailDef
 	_check(back.id == "rt" and back.groups == d.groups and back.price == 5, "to_dict and from_dict round trip")
@@ -326,6 +329,12 @@ func _test_store() -> void:
 	var again := meta.duplicate()
 	again["title"] = "Flame 2"
 	_check(store.submit(again, _png(32, 32)).ok and store.registry.get_def("flame").title == "Flame 2", "re-uploading an id replaces it")
+	store.registry.config.max_trails = 1
+	_check(store.submit(again, _png(32, 32)).ok and store.registry.has_image("flame"), "a full set still takes a new version of a trail it holds")
+	var held := store.registry.image_bytes("flame")
+	_code(store.submit(again, "junk".to_utf8_buffer()), "invalid", "a bad new version is refused")
+	_check(store.registry.get_def("flame") != null and store.registry.image_bytes("flame") == held, "and the held version keeps its image")
+	store.registry.config.max_trails = 0
 	var big := meta.duplicate()
 	big["id"] = "wide"
 	big["width"] = 99

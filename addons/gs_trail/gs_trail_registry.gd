@@ -54,6 +54,21 @@ func add(def: GSTrailDef, image_bytes: PackedByteArray) -> GSResult:
 	return GSResult.success(def)
 
 
+## [method add] for an id already held: the new image is checked first, so a refused one leaves the old trail in place, and a trail already counted is not counted again.
+func replace(def: GSTrailDef, image_bytes: PackedByteArray) -> GSResult:
+	if not _defs.has(def.id) or _remote.has(def.id):
+		return add(def, image_bytes)
+	var ok := GSTrailUpload.validate(image_bytes, def.image, config.limits())
+	if not ok.ok:
+		GSLog.warn(CHANNEL, "rejected trail image", {"id": def.id, "code": ok.code()})
+		return ok.wrap("trail " + def.id)
+	var _gone := remove(def.id)
+	_defs[def.id] = def
+	_images[def.image] = image_bytes
+	GSLog.debug(CHANNEL, "trail replaced", {"id": def.id})
+	return GSResult.success(def)
+
+
 ## Adds or updates a catalog trail, known by its [member GSTrailDef.image_url]; the image comes later through [method set_image]. A pack trail of the same id wins. False when nothing was taken.
 func add_remote(def: GSTrailDef) -> bool:
 	if def == null or def.image_url.is_empty() or (_defs.has(def.id) and not _remote.has(def.id)):

@@ -15,10 +15,7 @@ static func serve(server: Object, relay: GSTrailRelay, refresh_fn: Callable = Ca
 	if server == null or relay == null or not (&"envelope" in server):
 		return GSResult.fail(GSError.CODE_INVALID, "trail envelope: no server or relay")
 	server.envelope.register(KIND, func(peer_id: int, payload: Dictionary) -> void:
-		var id := _id(payload)
-		if refresh_fn.is_valid() and GSTrailMessage.valid_wire_id(id) and not relay.allows(peer_id, id):
-			await refresh_fn.call(peer_id, id)
-		var _res := relay.receive(peer_id, id))
+		relay.request(peer_id, _id(payload), refresh_fn))
 	relay.send_fn = func(actor: int, id: String, to_peer: int) -> void:
 		var payload := {"actor": actor, "id": id}
 		var def := relay.equip.registry.get_def(id) if relay.equip != null else null

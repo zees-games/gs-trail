@@ -61,8 +61,11 @@ static func from_dict(d: Dictionary, limits: Dictionary = {}) -> GSResult:
 	var ext := t.image.get_extension().to_lower()
 	if t.image != t.image.get_file() or t.image.begins_with(".") or not (ext == "png" or ext == "webp"):
 		return GSResult.fail(GSError.CODE_INVALID, "trail image must be a plain png or webp file name", t.id)
-	t.width = float(d.get("width", t.width))
-	t.lifetime = float(d.get("lifetime", t.lifetime))
+	t.width = _number(d.get("width", t.width))
+	t.lifetime = _number(d.get("lifetime", t.lifetime))
+	var price := _number(d.get("price", 0))
+	if not (is_finite(t.width) and is_finite(t.lifetime) and is_finite(price)):
+		return GSResult.fail(GSError.CODE_INVALID, "trail width, lifetime and price must be numbers", t.id)
 	var max_w: float = float(limits.get("max_width", 2.0))
 	var max_l: float = float(limits.get("max_lifetime", 5.0))
 	# A limit of 0 is unlimited, as in GSTrailConfig.
@@ -79,11 +82,14 @@ static func from_dict(d: Dictionary, limits: Dictionary = {}) -> GSResult:
 	t.access = str(d.get("access", ACCESS_PUBLIC))
 	if t.access != ACCESS_PUBLIC and t.access != ACCESS_GROUPS:
 		return GSResult.fail(GSError.CODE_INVALID, "trail access must be public or groups", t.id)
-	for g in d.get("groups", []):
+	var listed: Variant = d.get("groups", [])
+	if not (listed is Array or listed is PackedStringArray):
+		return GSResult.fail(GSError.CODE_INVALID, "trail groups must be a list", t.id)
+	for g: Variant in listed:
 		t.groups.append(str(g))
 	if t.access == ACCESS_GROUPS and t.groups.is_empty():
 		return GSResult.fail(GSError.CODE_INVALID, "a groups trail needs at least one group", t.id)
-	t.price = int(d.get("price", 0))
+	t.price = int(price)
 	if t.price < 0:
 		return GSResult.fail(GSError.CODE_INVALID, "trail price must not be negative", t.id)
 	t.credit = str(d.get("credit", "")).substr(0, 200)
@@ -96,6 +102,15 @@ static func from_dict(d: Dictionary, limits: Dictionary = {}) -> GSResult:
 		var sum := str(d.get("sha256", "")).to_lower()
 		t.sha256 = sum if sum.length() == 64 and sum.is_valid_hex_number() else ""
 	return GSResult.success(t)
+
+
+## A number or the text of one; NAN for anything else.
+static func _number(v: Variant) -> float:
+	if v is float or v is int:
+		return float(v)
+	if (v is String or v is StringName) and str(v).is_valid_float():
+		return str(v).to_float()
+	return NAN
 
 
 func to_dict() -> Dictionary:

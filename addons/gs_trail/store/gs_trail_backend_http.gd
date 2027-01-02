@@ -20,6 +20,8 @@ var token_fn: Callable = Callable()
 ## The server's integration token; never set on a client, never logged.
 var api_key: String = ""
 var _skus: Dictionary = {}
+## trail id -> the purchase id still waiting for the site's verdict.
+var _pending_purchases: Dictionary[String, String] = {}
 
 
 ## [param host] keeps the HTTPRequest node; it is freed with it.
@@ -63,13 +65,18 @@ func purchase(id: String) -> GSResult:
 	var headers := _player_headers()
 	if not headers.has("Authorization"):
 		return GSResult.fail(GSError.CODE_AUTH, "unauthorized")
-	var body := {"id": id, "sku": _skus.get(id, "trail:" + id), "purchase_id": _purchase_id(id)}
+	if not _pending_purchases.has(id):
+		_pending_purchases[id] = _purchase_id(id)
+	var body := {"id": id, "sku": _skus.get(id, "trail:" + id), "purchase_id": _pending_purchases[id]}
 	var res: GSResult = await http.post_json(purchase_path, body, headers)
 	if not res.ok:
+		if _refused(res.error.http_status):
+			var _dropped := _pending_purchases.erase(id)
 		return res
 	var v: Variant = res.value
 	if not (v is Dictionary):
 		return GSResult.fail(GSError.CODE_PARSE, "purchase answer is not an object")
+	var _done := _pending_purchases.erase(id)
 	return GSResult.success({"ids": _ids(v.get("ids", v.get("owned", v.get("trails", [])))), "points": _int(v.get("points", v.get("balance")), -1)})
 
 
@@ -167,6 +174,11 @@ func _player_headers() -> Dictionary:
 	return {"Authorization": "Bearer " + token} if not token.is_empty() else {}
 
 
-## One id per press: a retried request is the same purchase, so the site can make it idempotent.
+## Whether the site said no for good; after a timeout, a lost connection or a server error the purchase may still have gone through.
+static func _refused(status: int) -> bool:
+	return status >= 400 and status < 500 and status != 408 and status != 409 and status != 425 and status != 429
+
+
+## Kept until the site answers, so asking again is the same purchase and the site can make it idempotent.
 func _purchase_id(id: String) -> String:
 	return "%s-%d-%d" % [id, Time.get_unix_time_from_system(), randi()]

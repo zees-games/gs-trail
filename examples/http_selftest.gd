@@ -3,7 +3,7 @@ extends Node
 ## GSTrailBackendHttp against a mocked HTTP layer: each route, its headers and body, the error words, and a purchase flow.
 
 const SECTIONS := 5
-const CHECKS := 29
+const CHECKS := 32
 
 var _passed := 0
 var _failed := 0
@@ -114,6 +114,16 @@ func _test_purchase_flow() -> void:
 	_check(str(sent["purchase_id"]).begins_with("comet-"), "a purchase id is sent")
 	_check(m.calls[1]["path"] == "/api/app/v1/trails/purchase" and m.calls[1]["method"] == HTTPClient.METHOD_POST, "buy is a POST to purchase")
 	_check((await _backend(m, "", "").purchase("comet")).code() == GSError.CODE_AUTH, "a guest cannot buy")
+	m.routes["/api/app/v1/trails/purchase"] = {"status": 500, "body": "oops"}
+	await b.purchase("comet")
+	await b.purchase("comet")
+	var first: String = JSON.parse_string(m.calls[-2]["body"])["purchase_id"]
+	_check(JSON.parse_string(m.calls[-1]["body"])["purchase_id"] == first, "a retry after a server error is the same purchase")
+	_check(first != sent["purchase_id"], "a purchase after an answered one is a new one")
+	m.routes["/api/app/v1/trails/purchase"] = {"status": 402, "body": "{}"}
+	await b.purchase("comet")
+	await b.purchase("comet")
+	_check(JSON.parse_string(m.calls[-1]["body"])["purchase_id"] != first, "a refusal ends the purchase")
 
 
 func _test_errors() -> void:
